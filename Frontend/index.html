@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Management System</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, sans-serif;
+        margin: 0;
+        background-color: #f4f7fc;
+        color: #333;
+    }
+
+    header {
+        background-color: #2e86de;
+        color: white;
+        padding: 15px 25px;
+        text-align: center;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: 20px auto;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        padding: 20px;
+    }
+
+    .tab {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .tab button {
+        background: #dcdcdc;
+        border: none;
+        padding: 10px 20px;
+        cursor: pointer;
+        transition: background 0.2s;
+        border-radius: 5px 5px 0 0;
+        margin: 0 5px;
+    }
+
+    .tab button.active {
+        background: #2e86de;
+        color: white;
+    }
+
+    .tabcontent {
+        display: none;
+    }
+
+    input, select, button {
+        padding: 8px;
+        margin: 5px 0;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        width: 100%;
+    }
+
+    button {
+        cursor: pointer;
+        background-color: #2e86de;
+        color: white;
+        border: none;
+        transition: background 0.2s;
+    }
+
+    button:hover {
+        background-color: #1e5fb4;
+    }
+
+    table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-top: 15px;
+    }
+
+    th, td {
+        border: 1px solid #ddd;
+        padding: 8px;
+    }
+
+    th {
+        background: #2e86de;
+        color: white;
+    }
+
+    .error { color: red; }
+    .success { color: green; }
+
+    .upload-section {
+        border: 2px dashed #ccc;
+        padding: 15px;
+        border-radius: 6px;
+        text-align: center;
+        margin-top: 15px;
+    }
+
+    /* Modal */
+    .modal {
+        display: none;
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: rgba(0,0,0,0.5);
+        justify-content: center;
+        align-items: center;
+    }
+
+    .modal-content {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        width: 400px;
+        position: relative;
+    }
+
+    .close-btn {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        cursor: pointer;
+        font-size: 18px;
+        color: #555;
+    }
+
+</style>
+</head>
+<body>
+
+<header>
+    <h1>Exam Management System</h1>
+</header>
+
+<div class="container">
+
+    <!-- Tabs -->
+    <div class="tab">
+        <button class="active" onclick="openTab('user')">Student View</button>
+        <button onclick="openTab('admin')">Admin Panel</button>
+    </div>
+
+    <!-- Student View -->
+    <div id="user" class="tabcontent" style="display:block;">
+        <h3>Search Exam Details</h3>
+        <input type="text" id="regNo" placeholder="Enter Register Number">
+        <button onclick="fetchUserExams()">Search</button>
+        <div id="userExams"></div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="admin" class="tabcontent">
+        <h3>Admin Login</h3>
+        <input type="text" id="adminUsername" placeholder="Username">
+        <input type="password" id="adminPassword" placeholder="Password">
+        <button onclick="adminLogin()">Login</button>
+        <div id="adminMessage"></div>
+
+        <div id="adminPanel" style="display:none;">
+            <h3>Admin Dashboard</h3>
+
+            <div class="upload-section">
+                <h4>Upload CSV Data (Replaces Existing)</h4>
+                <input type="file" id="csvFile" accept=".csv">
+                <select id="csvType">
+                    <option value="students">Students</option>
+                    <option value="subjects">Subjects</option>
+                    <option value="slots">Slots</option>
+                    <option value="rooms">Rooms</option>
+                </select>
+                <button onclick="uploadCSV()">Upload CSV</button>
+            </div>
+
+            <h4>Edit Tables</h4>
+            <button onclick="editTable('students')">Edit Students</button>
+            <button onclick="editTable('subjects')">Edit Subjects</button>
+            <button onclick="editTable('slots')">Edit Slots</button>
+            <button onclick="editTable('rooms')">Edit Rooms</button>
+            <div id="editTableContainer"></div>
+
+
+            <h4>Manual Data Entry</h4>
+            <button onclick="openModal('student')">Add Student</button>
+            <button onclick="openModal('subject')">Add Subject</button>
+            <button onclick="openModal('slot')">Add Slot</button>
+            <button onclick="openModal('room')">Add Room</button>
+
+            <h4>Generate Timetable & Seating</h4>
+            <button onclick="generateTimetable()">Generate Timetable</button>
+
+            <h4>View Student Exam (Admin)</h4>
+            <input type="text" id="viewRegNo" placeholder="Register Number">
+            <button onclick="adminViewStudentExams()">View</button>
+            <div id="adminExams"></div>
+
+            <button onclick="adminLogout()">Logout</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">×</span>
+        <h3 id="modalTitle"></h3>
+        <div id="modalForm"></div>
+        <button onclick="submitModal()">Submit</button>
+    </div>
+</div>
+
+<script>
+const BACKEND = "http://localhost:5000"; // Must match backend origin
+let currentModalType = "";
+
+// --- Tabs ---
+function openTab(tab) {
+    document.querySelectorAll(".tab button").forEach(btn => btn.classList.remove("active"));
+    document.querySelectorAll(".tabcontent").forEach(tc => tc.style.display = "none");
+    document.querySelector(`.tab button[onclick="openTab('${tab}')"]`).classList.add("active");
+    document.getElementById(tab).style.display = "block";
+}
+
+// --- Student View ---
+function fetchUserExams() {
+    const regNo = document.getElementById("regNo").value.trim();
+    const container = document.getElementById("userExams");
+    container.innerHTML = "";
+    if (!regNo) return alert("Enter Register Number");
+
+    fetch(`${BACKEND}/api/student_exams?reg_no=${regNo}`, { credentials: "include" })
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) container.innerHTML = `<p class="error">${data.error}</p>`;
+            else container.innerHTML = renderExamsTable(data);
+        })
+        .catch(err => container.innerHTML = `<p class="error">Error fetching data.</p>`);
+}
+
+function renderExamsTable(data) {
+    let html = `<h4>${data.student_name} (${data.reg_no})</h4>
+    <table><tr><th>Code</th><th>Name</th><th>Date</th><th>Start</th><th>End</th><th>Room</th></tr>`;
+    for (let exam of data.exams) {
+        html += `<tr>
+            <td>${exam.subject_code}</td>
+            <td>${exam.subject_name}</td>
+            <td>${exam.exam_date}</td>
+            <td>${exam.start_time}</td>
+            <td>${exam.end_time}</td>
+            <td>${exam.room_name}</td>
+        </tr>`;
+    }
+    html += `</table>`;
+    return html;
+}
+
+// --- Admin ---
+function adminLogin() {
+    const username = document.getElementById("adminUsername").value;
+    const password = document.getElementById("adminPassword").value;
+
+    fetch(`${BACKEND}/api/admin/login`, {
+        method: "POST",
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ username, password }),
+        credentials: "include"
+    })
+    .then(res => res.json())
+    .then(data => {
+        const msg = document.getElementById("adminMessage");
+        if (data.error) msg.innerHTML = `<p class="error">${data.error}</p>`;
+        else {
+            msg.innerHTML = `<p class="success">${data.message}</p>`;
+            document.getElementById("adminPanel").style.display = "block";
+        }
+    });
+}
+
+function adminLogout() {
+    fetch(`${BACKEND}/api/admin/logout`, { method:"POST", credentials:"include" })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.message);
+        document.getElementById("adminPanel").style.display = "none";
+    });
+}
+
+// --- CSV Upload ---
+function uploadCSV() {
+    const file = document.getElementById("csvFile").files[0];
+    const type = document.getElementById("csvType").value;
+    if (!file) return alert("Please select a CSV file");
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("type", type);
+
+    fetch(`${BACKEND}/api/admin/upload_csv`, {
+        method: "POST",
+        body: formData,
+        credentials: "include"
+    })
+    .then(res => res.json())
+    .then(data => alert(data.message || data.error));
+}
+
+// --- Generate Timetable ---
+function generateTimetable() {
+    fetch(`${BACKEND}/api/admin/generate_timetable`, { method:"POST", credentials:"include" })
+    .then(res => res.json())
+    .then(data => alert(data.message || data.error));
+}
+
+// --- Admin View Student Exams ---
+function adminViewStudentExams() {
+    const regNo = document.getElementById("viewRegNo").value.trim();
+    const container = document.getElementById("adminExams");
+    container.innerHTML = "";
+    if (!regNo) return alert("Enter Register Number");
+
+    fetch(`${BACKEND}/api/admin/student_exams/${regNo}`, { credentials: "include" })
+    .then(res => res.json())
+    .then(data => {
+        if(data.error) container.innerHTML = `<p class="error">${data.error}</p>`;
+        else container.innerHTML = renderExamsTable(data);
+    });
+}
+
+// --- Modal Handling ---
+function openModal(type) {
+    currentModalType = type;
+    document.getElementById("modal").style.display = "flex";
+    const form = document.getElementById("modalForm");
+    const title = document.getElementById("modalTitle");
+    form.innerHTML = "";
+    title.textContent = `Add ${type.charAt(0).toUpperCase() + type.slice(1)}`;
+    let fields = "";
+
+    if (type === "student")
+        fields = `<input id="reg_no" placeholder="Register No">
+                  <input id="name" placeholder="Name">
+                  <input id="dept" placeholder="Department">
+                  <input id="semester" placeholder="Semester" type="number">`;
+    else if (type === "subject")
+        fields = `<input id="code" placeholder="Subject Code">
+                  <input id="name" placeholder="Subject Name">
+                  <input id="difficulty" placeholder="Difficulty (0-10)" type="number">`;
+    else if (type === "slot")
+        fields = `<input id="date" type="date">
+                  <input id="start_time" type="time">
+                  <input id="end_time" type="time">`;
+    else if (type === "room")
+        fields = `<input id="name" placeholder="Room Name">
+                  <input id="capacity" placeholder="Capacity" type="number">`;
+
+    form.innerHTML = fields;
+}
+
+function closeModal() {
+    document.getElementById("modal").style.display = "none";
+}
+
+function submitModal() {
+    const payload = {};
+    document.querySelectorAll("#modalForm input").forEach(i => payload[i.id] = i.value);
+
+    fetch(`${BACKEND}/api/admin/${currentModalType}s`, {
+        method: "POST",
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+        credentials: "include"
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.message || data.error);
+        closeModal();
+    });
+}
+
+function editTable(type) {
+    fetch(`${BACKEND}/api/admin/${type}`, { credentials: "include" })
+        .then(res => res.json())
+        .then(data => {
+            renderEditableTable(type, data);
+        });
+}
+
+function renderEditableTable(type, data) {
+    const container = document.getElementById("editTableContainer");
+    container.innerHTML = `<h4>Edit ${type.charAt(0).toUpperCase() + type.slice(1)}</h4>`;
+    
+    if (!data || data.length === 0) {
+        container.innerHTML += "<p>No data available.</p>";
+        return;
+    }
+
+    let html = `<table id="editableTable"><tr>`;
+    const keys = Object.keys(data[0]);
+    keys.forEach(k => html += `<th>${k}</th>`);
+    html += `</tr>`;
+
+    data.forEach((row, i) => {
+        html += `<tr data-index="${i}">`;
+        keys.forEach(k => html += `<td contenteditable="true">${row[k]}</td>`);
+        html += `</tr>`;
+    });
+    html += `</table>`;
+    html += `<button onclick="saveTableEdits('${type}')">Save Changes</button>`;
+    container.innerHTML += html;
+}
+
+    function saveTableEdits(type) {
+        const table = document.querySelector("#editableTable");
+        const rows = Array.from(table.querySelectorAll("tr")).slice(1);
+        const keys = Array.from(table.querySelectorAll("tr th")).map(th => th.textContent);
+        const updatedData = rows.map(row => {
+            const cells = Array.from(row.querySelectorAll("td"));
+            const obj = {};
+            cells.forEach((cell, i) => obj[keys[i]] = cell.textContent);
+            return obj;
+        });
+
+        fetch(`${BACKEND}/api/admin/update_table/${type}`, {
+            method: "POST",
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: updatedData }),
+            credentials: "include"
+        })
+        .then(res => res.json())
+        .then(res => alert(res.message || res.error));
+    }
+
+</script>
+
+</body>
+</html>

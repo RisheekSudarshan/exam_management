@@ -1,0 +1,4 @@
+regno,subject,timestamp,status
+1SI22ET001,DSP,15-09-2025 09:01,present
+1SI22ET002,DSP,15-09-2025 09:03,absent
+1SI22ET001,DCN,16-09-2025 09:05,denied
